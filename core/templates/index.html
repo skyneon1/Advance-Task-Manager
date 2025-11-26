@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Task Manager</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 20px;
+            background: #f4f4f9;
+        }
+
+        .container {
+            max_width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+
+        .section {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #eee;
+            border-radius: 5px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 5px;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        .task-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .high {
+            border-left: 5px solid #dc3545;
+            background: #fff5f5;
+        }
+
+        .medium {
+            border-left: 5px solid #ffc107;
+            background: #fffbf0;
+        }
+
+        .low {
+            border-left: 5px solid #28a745;
+            background: #f0fff4;
+        }
+
+        .tabs {
+            display: flex;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            background: #eee;
+            border: 1px solid #ddd;
+            border-bottom: none;
+            margin-right: 5px;
+            border-radius: 5px 5px 0 0;
+        }
+
+        .tab.active {
+            background: white;
+            font-weight: bold;
+            border-bottom: 1px solid white;
+            margin-bottom: -1px;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>Smart Task Manager</h1>
+
+        <div class="tabs">
+            <div class="tab active" onclick="showTab('manual')">Manual Input</div>
+            <div class="tab" onclick="showTab('json')">Paste JSON</div>
+        </div>
+
+        <div id="manualInput" class="section">
+            <label>Task Title</label>
+            <input type="text" id="title">
+
+            <label>Due Date</label>
+            <input type="date" id="dueDate">
+
+            <label>Estimated Hours</label>
+            <input type="number" id="hours" value="1">
+
+            <label>Importance (1-10)</label>
+            <input type="number" id="importance" min="1" max="10" value="5">
+
+            <button onclick="addTask()">Add Task</button>
+        </div>
+
+        <div id="jsonInput" class="section hidden">
+            <label>Paste JSON Array</label>
+            <textarea id="jsonText" rows="5"
+                placeholder='[{"title": "Task 1", "due_date": "2025-12-01", "estimated_hours": 2, "importance": 8}]'></textarea>
+        </div>
+
+        <div class="section">
+            <label>Prioritization Strategy</label>
+            <select id="strategy">
+                <option value="smart_balance">Smart Balance</option>
+                <option value="fastest_wins">Fastest Wins</option>
+                <option value="high_impact">High Impact</option>
+                <option value="deadline_driven">Deadline Driven</option>
+            </select>
+            <button onclick="analyze()" style="background: #28a745; width: 100%; margin-top: 10px;">Analyze
+                Tasks</button>
+        </div>
+
+        <div id="taskList"></div>
+    </div>
+
+    <script>
+        let tasks = [];
+
+        function showTab(tab) {
+            document.getElementById('manualInput').classList.toggle('hidden', tab !== 'manual');
+            document.getElementById('jsonInput').classList.toggle('hidden', tab !== 'json');
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+        }
+
+        function addTask() {
+            let title = document.getElementById('title').value;
+            if (!title) return alert('Title is required');
+
+            tasks.push({
+                title: title,
+                due_date: document.getElementById('dueDate').value,
+                estimated_hours: document.getElementById('hours').value,
+                importance: document.getElementById('importance').value
+            });
+
+            document.getElementById('title').value = '';
+            renderTasks();
+        }
+
+        function renderTasks(analyzedTasks = null) {
+            let list = analyzedTasks || tasks;
+            let html = '<h3>Task List</h3>';
+
+            if (list.length === 0) html += '<p>No tasks added.</p>';
+
+            list.forEach(t => {
+                let scoreClass = '';
+                if (t.priority_score) {
+                    if (t.priority_score > 60) scoreClass = 'high';
+                    else if (t.priority_score > 30) scoreClass = 'medium';
+                    else scoreClass = 'low';
+                }
+
+                html += `
+                    <div class="task-item ${scoreClass}">
+                        <div>
+                            <strong>${t.title}</strong>
+                            <div style="font-size: 0.9em; color: #666;">
+                                Due: ${t.due_date || 'N/A'} | Hours: ${t.estimated_hours} | Imp: ${t.importance}
+                                ${t.explanation ? `<br><em>${t.explanation}</em>` : ''}
+                            </div>
+                        </div>
+                        ${t.priority_score ? `<strong>Score: ${t.priority_score}</strong>` : ''}
+                    </div>
+                `;
+            });
+            document.getElementById('taskList').innerHTML = html;
+        }
+
+        function analyze() {
+            let payload = tasks;
+            let jsonText = document.getElementById('jsonText').value;
+
+            if (!document.getElementById('jsonInput').classList.contains('hidden') && jsonText) {
+                try {
+                    payload = JSON.parse(jsonText);
+                } catch (e) {
+                    return alert('Invalid JSON');
+                }
+            }
+
+            if (payload.length === 0) return alert('Add tasks first');
+
+            fetch('/api/tasks/analyze/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    tasks: payload,
+                    strategy: document.getElementById('strategy').value
+                })
+            })
+                .then(r => r.json())
+                .then(data => renderTasks(data.tasks));
+        }
+    </script>
+</body>
+
+</html>
